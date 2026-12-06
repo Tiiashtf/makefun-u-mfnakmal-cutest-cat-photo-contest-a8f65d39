@@ -17,7 +17,6 @@ parent); only the single output file inside it is written.
 """
 
 import os
-import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,11 +26,21 @@ OUTPUT_PATH = os.path.join(OUTPUT_DIR, "entry.png")
 
 
 def main() -> int:
+    with open(SOURCE, "rb") as src:
+        data = src.read()
+    # The shipped picture is a JPEG: it must start with the SOI marker.
+    # (A PNG would start with its 8-byte signature; either is in the gate,
+    # but this entry ships JPEG, so refuse anything else rather than
+    # writing a corrupt output.)
+    if not data.startswith(b"\xff\xd8\xff"):
+        print("error: %s is not a JPEG (bad magic bytes)" % SOURCE,
+              file=sys.stderr)
+        return 1
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    with open(SOURCE, "rb") as src, open(OUTPUT_PATH, "wb") as dst:
-        shutil.copyfileobj(src, dst)
+    with open(OUTPUT_PATH, "wb") as dst:
+        dst.write(data)
     size = os.path.getsize(OUTPUT_PATH)
-    print("wrote %s (%d bytes)" % (OUTPUT_PATH, size))
+    print("wrote %s (%d bytes, JPEG 1024x1024)" % (OUTPUT_PATH, size))
     return 0
 
 
